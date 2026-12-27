@@ -36,85 +36,48 @@ public class HistoryService {
     }
 
     public String log() {
-
-        StringBuilder result = new StringBuilder();
-        MyArrayList<String> addedIds = new MyArrayList<>();
+        String headId;
 
         if (repository.isDetachedHead()) {
-
-            String currentId = repository.getDetachedHeadCommitId();
-
-            while (currentId != null) {
-
-                Commit commit = repository.getCommit(currentId);
-                if (commit == null) {
-                    throw new CommitNotFoundException(currentId);
-                }
-
-                appendCommit(result, commit);
-                addedIds.add(currentId);
-
-                currentId = commit.getParentHash();
-            }
-
-        }
-        else {
+            headId = repository.getDetachedHeadCommitId();
+        } else {
             Branch currentBranch = repository.getBranches().getBranch(repository.getHeadBranch());
 
             if (currentBranch == null) {
                 return "No commits yet";
             }
 
-            String headId = currentBranch.getLatestCommitId();
-
-            if (headId != null
-                    && !currentBranch.hasCommit(headId)
-                    && !headId.equals(currentBranch.getForkCommitId())) {
-
-                String currentId = headId;
-
-                while (currentId != null) {
-
-                    Commit commit = repository.getCommit(currentId);
-
-                    if (commit == null) {
-                        throw new CommitNotFoundException(currentId);
-                    }
-
-                    appendCommit(result, commit);
-                    addedIds.add(currentId);
-
-                    currentId = commit.getParentHash();
-                }
-
-            } else {
-                appendBranchCommits(result, addedIds, currentBranch, -1);
-
-                String forkId = currentBranch.getForkCommitId();
-
-                Branch parent = repository.getBranches().getParentBranch(currentBranch.getName());
-
-                while (parent != null && forkId != null) {
-
-                    int index = findCommitIndex(parent, forkId);
-
-                    if (index >= 0) {
-                        appendBranchCommits(result, addedIds, parent, index);
-                    }
-
-                    forkId = parent.getForkCommitId();
-
-                    parent = repository.getBranches().getParentBranch(parent.getName());
-                }
-            }
+            headId = currentBranch.getLatestCommitId();
         }
 
-
-        if (result.length() == 0) {
+        if (headId == null) {
             return "No commits yet";
         }
 
+        StringBuilder result = new StringBuilder();
+        MyArrayList<String> addedIds = new MyArrayList<>();
+
+        appendCommitHistory(result, addedIds, headId);
+
         return result.toString();
+    }
+    private void appendCommitHistory(StringBuilder result, MyArrayList<String> addedIds, String commitId) {
+
+        if (commitId == null || addedIds.contains(commitId)) return;
+
+        Commit commit = repository.getCommit(commitId);
+
+        if (commit == null) {
+            throw new CommitNotFoundException(commitId);
+        }
+
+        addedIds.add(commitId);
+
+        appendCommit(result, commit);
+
+        appendCommitHistory(result, addedIds, commit.getParentHash());
+
+        appendCommitHistory(result, addedIds, commit.getSecondParentHash());
     }
     private void appendBranchCommits(StringBuilder result, MyArrayList<String> addedIds, Branch branch, int lastIndex) {
 
@@ -196,6 +159,9 @@ public class HistoryService {
 
         result.append("Commit: ").append(commit.getCommitId()).append("\n");
         result.append("Parent: ").append(commit.getParentHash() == null ? "None" : commit.getParentHash()).append("\n");
+        if (commit.getSecondParentHash() != null) {
+            result.append("Second Parent: ").append(commit.getSecondParentHash()).append("\n");
+        }
         result.append("Author: ").append(commit.getAuthorName()).append(" <").append(commit.getAuthorEmail()).append(">\n");
         result.append("Date: ").append(formatter.format(Instant.ofEpochMilli(commit.getTimestamp()))).append("\n");
         result.append("Message: ").append(commit.getMessage()).append("\n\n");

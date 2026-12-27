@@ -24,6 +24,11 @@ public class Hasher {
 
     public String hashCommit(String parentHash, String[] filePaths, String[] fileHashes, long timestamp, String authorName, String authorEmail, String message) {
 
+        return hashCommit(parentHash, null, filePaths, fileHashes, timestamp, authorName, authorEmail, message);
+    }
+
+    public String hashCommit(String parentHash, String secondParentHash, String[] filePaths, String[] fileHashes, long timestamp, String authorName, String authorEmail, String message) {
+
         if (filePaths.length != fileHashes.length) {
             throw new IllegalArgumentException("File paths and hashes must have equal lengths.");
         }
@@ -31,6 +36,10 @@ public class Hasher {
         StringBuilder content = new StringBuilder();
 
         content.append("parent ").append(parentHash == null ? "" : parentHash).append("\n");
+
+        if (secondParentHash != null) {
+            content.append("parent ").append(secondParentHash).append("\n");
+        }
 
         for (int i = 0; i < filePaths.length; i++) {
             content.append(filePaths[i])

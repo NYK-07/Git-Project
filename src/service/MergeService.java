@@ -203,25 +203,44 @@ public class MergeService {
     private Commit findLCA(String sourceCommitId, String targetCommitId) {
 
         MyHashMap<String, Boolean> ancestors = new MyHashMap<>();
+        MyArrayList<String> queue = new MyArrayList<>();
 
-        String currentId = targetCommitId;
+        queue.add(targetCommitId);
+        ancestors.put(targetCommitId, true);
 
-        while (currentId != null) {
+        int index = 0;
 
-            ancestors.put(currentId, true);
+        while (index < queue.size()) {
 
+            String currentId = queue.get(index++);
             Commit current = repository.getCommit(currentId);
 
-            if (current == null) {
-                break;
+            if (current == null) continue;
+
+            String parent = current.getParentHash();
+            String secondParent = current.getSecondParentHash();
+
+            if (parent != null && !ancestors.containsKey(parent)) {
+                ancestors.put(parent, true);
+                queue.add(parent);
             }
 
-            currentId = current.getParentHash();
+            if (secondParent != null && !ancestors.containsKey(secondParent)) {
+                ancestors.put(secondParent, true);
+                queue.add(secondParent);
+            }
         }
 
-        currentId = sourceCommitId;
+        MyHashMap<String, Boolean> visited = new MyHashMap<>();
+        queue = new MyArrayList<>();
+        queue.add(sourceCommitId);
+        visited.put(sourceCommitId, true);
 
-        while (currentId != null) {
+        index = 0;
+
+        while (index < queue.size()) {
+
+            String currentId = queue.get(index++);
 
             if (ancestors.containsKey(currentId)) {
                 return repository.getCommit(currentId);
@@ -229,9 +248,22 @@ public class MergeService {
 
             Commit current = repository.getCommit(currentId);
 
-            if (current == null) break;
+            if (current == null) {
+                continue;
+            }
 
-            currentId = current.getParentHash();
+            String parent = current.getParentHash();
+            String secondParent = current.getSecondParentHash();
+
+            if (parent != null && !visited.containsKey(parent)) {
+                visited.put(parent, true);
+                queue.add(parent);
+            }
+
+            if (secondParent != null && !visited.containsKey(secondParent)) {
+                visited.put(secondParent, true);
+                queue.add(secondParent);
+            }
         }
 
         return null;
@@ -379,13 +411,18 @@ public class MergeService {
     private void createMergeCommit(String sourceBranchName, String targetBranchName) {
 
         Branch targetBranch = repository.getBranches().getBranch(targetBranchName);
+        Branch sourceBranch = repository.getBranches().getBranch(sourceBranchName);
+
         String parentId = targetBranch.getLatestCommitId();
+        String secondParentId = sourceBranch.getLatestCommitId();
+
         Commit parentCommit = repository.getCommit(parentId);
         StagingArea staging = repository.getStagingArea();
 
         Commit newCommit = new Commit(
                 null,
                 parentId,
+                secondParentId,
                 config.getUserName(),
                 config.getUserEmail(),
                 System.currentTimeMillis(),
@@ -423,10 +460,8 @@ public class MergeService {
 
         String message = newCommit.getMessage();
 
-        String commitId = hasher.hashCommit(parentId, paths, hashes, timestamp, config.getUserName(), config.getUserEmail(), message);
-
-        Commit mergeCommit = new Commit(commitId, parentId, config.getUserName(), config.getUserEmail(), timestamp, message);
-
+        String commitId = hasher.hashCommit(parentId, secondParentId, paths, hashes, timestamp, config.getUserName(), config.getUserEmail(), message);
+        Commit mergeCommit = new Commit(commitId, parentId, secondParentId, config.getUserName(), config.getUserEmail(), timestamp, message);
         newCommit.getFiles().forEachInOrder((path, file) -> {
             mergeCommit.getFiles().put(path, file);
         });

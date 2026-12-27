@@ -195,26 +195,20 @@ public class RemoteService {
 
         MyArrayList<Commit> newCommits = new MyArrayList<>();
 
-        String currentId = localHead;
-
-        while (currentId != null && !remoteRepository.getCommits().containsKey(currentId)) {
-
-            Commit commit = repository.getCommit(currentId);
-
-            if (commit == null) {
-                throw new CommitNotFoundException(currentId);
-            }
-
-            newCommits.add(commit);
-            currentId = commit.getParentHash();
+        if (remoteHead != null
+                && !remoteRepository.getCommits().containsKey(remoteHead)) {
+            throw new RemoteException("Remote branch points to an invalid commit.");
         }
 
-        if (remoteHead != null && !remoteHead.equals(currentId)) {
+        if (remoteHead != null && !isAncestor(remoteHead, localHead, repository)) {
             throw new RemoteException("Push rejected. Remote branch contains commits not present in local history.");
         }
 
-        if (remoteHead != null
-                && !remoteRepository.getCommits().containsKey(remoteHead)) {
+        datastructures.MyHashMap<String, Boolean> visited = new datastructures.MyHashMap<>();
+
+        collectCommitsForPush(localHead, remoteRepository, visited, newCommits);
+
+        if (remoteHead != null && !remoteRepository.getCommits().containsKey(remoteHead)) {
             throw new RemoteException("Remote branch points to an invalid commit.");
         }
 
@@ -565,9 +559,20 @@ public class RemoteService {
 
     private boolean isAncestor(String ancestorId, String descendantId, Repository targetRepository) {
 
-        String currentId = descendantId;
+        if (ancestorId == null || descendantId == null) return false;
 
-        while (currentId != null) {
+        datastructures.MyHashMap<String, Boolean> visited = new datastructures.MyHashMap<>();
+
+        MyArrayList<String> queue = new MyArrayList<>();
+
+        queue.add(descendantId);
+        visited.put(descendantId, true);
+
+        int index = 0;
+
+        while (index < queue.size()) {
+
+            String currentId = queue.get(index++);
 
             if (currentId.equals(ancestorId)) {
                 return true;
@@ -575,11 +580,20 @@ public class RemoteService {
 
             Commit commit = targetRepository.getCommit(currentId);
 
-            if (commit == null) {
-                return false;
+            if (commit == null) continue;
+
+            String parent = commit.getParentHash();
+            String secondParent = commit.getSecondParentHash();
+
+            if (parent != null && !visited.containsKey(parent)) {
+                visited.put(parent, true);
+                queue.add(parent);
             }
 
-            currentId = commit.getParentHash();
+            if (secondParent != null && !visited.containsKey(secondParent)) {
+                visited.put(secondParent, true);
+                queue.add(secondParent);
+            }
         }
 
         return false;
@@ -643,5 +657,26 @@ public class RemoteService {
                 throw new UncommittedChangesException();
             }
         }
+    }
+
+    private void collectCommitsForPush(String commitId, Repository remoteRepository, datastructures.MyHashMap<String, Boolean> visited, MyArrayList<Commit> newCommits) {
+
+        if (commitId == null || visited.containsKey(commitId)) return;
+
+        visited.put(commitId, true);
+
+        if (remoteRepository.getCommits().containsKey(commitId)) return;
+
+        Commit commit = repository.getCommit(commitId);
+
+        if (commit == null) {
+            throw new CommitNotFoundException(commitId);
+        }
+
+        collectCommitsForPush(commit.getParentHash(), remoteRepository, visited, newCommits);
+
+        collectCommitsForPush(commit.getSecondParentHash(), remoteRepository, visited, newCommits);
+
+        newCommits.add(commit);
     }
 }

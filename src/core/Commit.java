@@ -10,16 +10,24 @@ public class Commit {
     private long timestamp;
     private String message;
 
+    private String secondParentHash;
+
     private AVLTree<String, TrackedFile> files;
 
     public Commit(String commitId, String parentHash, String authorName, String authorEmail, long timestamp, String message) {
+
+        this(commitId, parentHash, null, authorName, authorEmail, timestamp, message);
+    }
+
+    public Commit(String commitId, String parentHash, String secondParentHash, String authorName, String authorEmail, long timestamp, String message) {
+
         this.commitId = commitId;
         this.parentHash = parentHash;
+        this.secondParentHash = secondParentHash;
         this.authorName = authorName;
         this.authorEmail = authorEmail;
         this.timestamp = timestamp;
         this.message = message;
-
         this.files = new AVLTree<>();
     }
 
@@ -29,6 +37,10 @@ public class Commit {
 
     public String getParentHash() {
         return parentHash;
+    }
+
+    public String getSecondParentHash() {
+        return secondParentHash;
     }
 
     public String getAuthorName() {

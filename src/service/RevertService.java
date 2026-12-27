@@ -61,6 +61,10 @@ public class RevertService {
             throw new VcsException("Revert requires a clean Working Area and Staging Area.");
         }
 
+        if (targetCommit.getSecondParentHash() != null) {
+            throw new VcsException("Reverting a merge commit is not supported yet.");
+        }
+
         Commit parentCommit = null;
 
         if (targetCommit.getParentHash() != null) {
@@ -87,17 +91,38 @@ public class RevertService {
 
     private boolean isAncestor(String ancestorId, String descendantId) {
 
-        String currentId = descendantId;
+        if (ancestorId == null || descendantId == null) return false;
 
-        while (currentId != null) {
+        MyArrayList<String> queue = new MyArrayList<>();
+        MyArrayList<String> visited = new MyArrayList<>();
+
+        queue.add(descendantId);
+        visited.add(descendantId);
+
+        int index = 0;
+
+        while (index < queue.size()) {
+
+            String currentId = queue.get(index++);
 
             if (currentId.equals(ancestorId)) return true;
 
-            Commit currentCommit = repository.getCommit(currentId);
+            Commit current = repository.getCommit(currentId);
 
-            if (currentCommit == null) return false;
+            if (current == null) continue;
 
-            currentId = currentCommit.getParentHash();
+            String parent = current.getParentHash();
+            String secondParent = current.getSecondParentHash();
+
+            if (parent != null && !visited.contains(parent)) {
+                visited.add(parent);
+                queue.add(parent);
+            }
+
+            if (secondParent != null && !visited.contains(secondParent)) {
+                visited.add(secondParent);
+                queue.add(secondParent);
+            }
         }
 
         return false;

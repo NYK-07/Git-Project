@@ -248,19 +248,48 @@ public class ResetService {
 
     private int getAncestorDistance(Commit head, String targetCommitId) {
 
-        Commit current = head;
-        int distance = 0;
+        if (head == null || targetCommitId == null) {
+            return -1;
+        }
 
-        while (current != null) {
+        MyArrayList<String> queue = new MyArrayList<>();
+        MyArrayList<Integer> distances = new MyArrayList<>();
+        MyArrayList<String> visited = new MyArrayList<>();
 
-            if (current.getCommitId().equals(targetCommitId)) return distance;
+        queue.add(head.getCommitId());
+        distances.add(0);
+        visited.add(head.getCommitId());
 
-            String parentId = current.getParentHash();
+        int index = 0;
 
-            if (parentId == null) break;
+        while (index < queue.size()) {
 
-            current = repository.getCommit(parentId);
-            distance++;
+            String currentId = queue.get(index);
+            int distance = distances.get(index);
+            index++;
+
+            if (currentId.equals(targetCommitId)) {
+                return distance;
+            }
+
+            Commit current = repository.getCommit(currentId);
+
+            if (current == null) continue;
+
+            String parent = current.getParentHash();
+            String secondParent = current.getSecondParentHash();
+
+            if (parent != null && !visited.contains(parent)) {
+                visited.add(parent);
+                queue.add(parent);
+                distances.add(distance + 1);
+            }
+
+            if (secondParent != null && !visited.contains(secondParent)) {
+                visited.add(secondParent);
+                queue.add(secondParent);
+                distances.add(distance + 1);
+            }
         }
 
         return -1;
@@ -319,17 +348,39 @@ public class ResetService {
     }
 
     private boolean isAncestor(String ancestorId, String descendantId) {
-        String currentId = descendantId;
 
-        while (currentId != null) {
+        if (ancestorId == null || descendantId == null) return false;
+
+        MyArrayList<String> queue = new MyArrayList<>();
+        MyArrayList<String> visited = new MyArrayList<>();
+
+        queue.add(descendantId);
+        visited.add(descendantId);
+
+        int index = 0;
+
+        while (index < queue.size()) {
+
+            String currentId = queue.get(index++);
 
             if (currentId.equals(ancestorId)) return true;
 
-            Commit currentCommit = repository.getCommit(currentId);
+            Commit current = repository.getCommit(currentId);
 
-            if (currentCommit == null) return false;
+            if (current == null) continue;
 
-            currentId = currentCommit.getParentHash();
+            String parent = current.getParentHash();
+            String secondParent = current.getSecondParentHash();
+
+            if (parent != null && !visited.contains(parent)) {
+                visited.add(parent);
+                queue.add(parent);
+            }
+
+            if (secondParent != null && !visited.contains(secondParent)) {
+                visited.add(secondParent);
+                queue.add(secondParent);
+            }
         }
 
         return false;

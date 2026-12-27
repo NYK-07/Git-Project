@@ -121,6 +121,7 @@ public class RepositoryStorage implements RepositoryStorageInterface {
         });
 
         fileManager.writeFile(commitDirectory.resolve("files.index"), index.toString());
+        fileManager.writeFile(commitDirectory.resolve("secondParentHash"), nullToEmpty(commit.getSecondParentHash()));
     }
 
 
@@ -301,6 +302,12 @@ public class RepositoryStorage implements RepositoryStorageInterface {
             String commitId = fileManager.readFile(path.resolve("commitId"));
             String parentHash = emptyToNull(fileManager.readFile(path.resolve("parentHash")));
 
+            Path secondParentPath = path.resolve("secondParentHash");
+
+            String secondParentHash = fileManager.exists(secondParentPath)
+                    ? emptyToNull(fileManager.readFile(secondParentPath))
+                    : null;
+
             String authorName = fileManager.readFile(path.resolve("authorName"));
             String authorEmail = fileManager.readFile(path.resolve("authorEmail"));
 
@@ -308,8 +315,7 @@ public class RepositoryStorage implements RepositoryStorageInterface {
 
             String message = fileManager.readFile(path.resolve("message"));
 
-            Commit commit = new Commit(commitId, parentHash, authorName, authorEmail, timestamp, message);
-
+            Commit commit = new Commit(commitId, parentHash, secondParentHash, authorName, authorEmail, timestamp, message);
             Path indexPath = path.resolve("files.index");
 
             if (fileManager.exists(indexPath)) {
