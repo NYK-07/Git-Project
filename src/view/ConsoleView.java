@@ -132,6 +132,7 @@ public class ConsoleView {
         System.out.println("  ls [dir]");
         System.out.println("  rm [-r] <path>");
         System.out.println("  tree [dir]");
+        System.out.println("  blocks <file-path>");
 
         printHelpSection("Commit");
         System.out.println("  commit -m \"message\"");

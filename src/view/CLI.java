@@ -39,6 +39,8 @@ public class CLI {
     private ExplainService explainService;
     private VoiceCommitService voiceCommitService;
 
+    private BlockService blockService;
+
     public CLI(RepositoryService repositoryService, RepositoryStorageInterface storage, Hasher hasher, ConsoleView consoleView, Path workingArea) {
         this.repositoryService = repositoryService;
         this.storage = storage;
@@ -278,6 +280,14 @@ public class CLI {
                 }
                 consoleView.printSection("File Differences");
                 consoleView.printDiff(workspaceService.diff(stagedOnly, diffPath));
+                break;
+
+            case "blocks":
+                requireSize(parts, 3);
+                ensureRepositoryReady();
+                String blockPath = fileManagementService.toWorkingAreaRelativePath(parts.get(2));
+                consoleView.printSection("Merkle Tree Analysis");
+                consoleView.print(blockService.analyze(blockPath));
                 break;
 
             case "reset":
@@ -588,6 +598,8 @@ public class CLI {
         explainService = new ExplainService(new GroqService());
 
         voiceCommitService = new VoiceCommitService(repositoryService.getRepository(), storage, workingArea);
+
+        blockService = new BlockService(repository, storage, hasher);
     }
     private MyArrayList<String> parseCommand(String input) {
 
